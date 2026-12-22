@@ -112,7 +112,7 @@ filesystem, such as `~/projects`, rather than under `/mnt/c`.
 
 ## What gets added to AGENTS.md
 
-This is the exact block a `v1.5.3` install writes into an agent's global
+This is the exact block an install from this checkout writes into an agent's global
 instruction file, here `~/.config/goose/AGENTS.md`. Other agents get it in their
 own files, such as `~/.codex/AGENTS.md` for Codex and `~/.claude/CLAUDE.md` for
 Claude Code (see [Supported agents](#supported-agents)), with the differences
@@ -122,20 +122,22 @@ the same file.
 
 ```markdown
 <!-- agent-ready:start -->
-<!-- agent-ready v1.5.3 sha256:9a75b89a66e657a538aadf5ab76459ab171e17201a53c5b78c176ca160b4189b -->
+<!-- agent-ready v1.5.3 sha256:3a792e9b853a59b4af495170f21d9dc516d265fbbb3174418dc9aed866dbbefe -->
 Tool routing (use instead of defaults):
 - Shell: prefix commands with `rtk`; `rtk bypass <cmd>` for unfiltered output.
 - Builds/tests: don't pipe them into `tail`/`head`; the pipe exits 0 and cuts the failure. rtk already condenses cargo/go/pytest/vitest/tsc output; if you must trim, `set -o pipefail` first.
 - Literal multi-line edits: use your file-edit tool, which fails when the text is missing; a script's `str.replace` and `sd` silently change nothing, so check the match count.
-- Search: `rg` text, `rg --files` files; code structure (calls, declarations, loops, branches): `ast-grep run -l <lang> -p '<pattern>'` (`$X` matches any node; add `-r '<new>' -U` to rewrite), even where a regex fits.
+- Search: `rg` for literals, `rg --files` for paths, `ast-grep run -l <lang> -p '<pattern>'` for syntax patterns (`$X` matches any node; add `-r '<new>' -U` to rewrite). Read docs and known lines directly.
+- Code graph: index of symbols, calls, imports. For flows in indexed projects, use `codegraph_explore` (MCP) or `codegraph explore "SYMBOL"` (CLI).
+- Navigation: in indexed worktrees, trace unresolved links before broad scans, including during audits. Map large files with `codegraph node --file FILE --symbols-only`. For known symbols use `codegraph callers NAME`, `callees`, `implementations` or `impact`. Disambiguate with `--file path/to/source.ext`. Keep output separate and narrow truncated results by symbol.
+- Evidence: reuse current source from the graph. Verify behavior and missing links in source, types with language tools. If stale, run `codegraph sync` when writes are allowed. If unavailable or still stale, use source directly. Never share indexes or run `codegraph init` unasked.
 - Edit: `sd -F 'old' 'new' <file>` (literal, in place; drop `-F` for regex); temporary Python deps: `uv run --with <pkg>`.
 - Data: `jq` JSON, `yq` YAML/TOML/XML (`yq -i` edits these and JSON in place), `gh api --jq` GitHub.
-- Worktrees: `wt list` first, then Worktrunk (`wt switch -c <branch>`); `wt <cmd> --help` before mutating.
+- Worktrees: `wt list` first, then Worktrunk (`wt switch -c <branch>`); `wt <cmd> --help` before mutating. Give subagents the absolute worktree path, starting file or symbol and relationships to trace. Run CodeGraph there or pass `--path` to the CLI.
 - Read: `mdq '# <heading>' <file>` to read one section of a long Markdown file instead of all of it.
 - Diffs: when formatting noise may hide a logic change, `git -c diff.external='difft --display inline' diff` (without `rtk`).
 - Check: `shellcheck` shell, `actionlint` workflows, `gitleaks dir|git --redact .` files|history, `osv-scanner scan source -r .` vulnerable dependencies.
 - Timing: to compare commands, `hyperfine --warmup 3 '<a>' '<b>'`, not single `time` runs.
-- Code graph: index of symbols, calls, imports. With `.codegraph/`, first ask `codegraph_explore` (MCP) or `codegraph explore "<question>"` how code works, who calls what, what a change affects; its source is current, so do not re-read it, but a file marked changed since sync may have stale callers (`codegraph sync`). No index: normal routing; never `codegraph init` unasked.
 <!-- agent-ready:end -->
 ```
 
@@ -152,13 +154,14 @@ How to read it:
 
 The block varies slightly by setup:
 
-- For Claude Code, Codex, Gemini CLI, and OpenCode, the `Code graph:` line is
-  left out when `codegraph` is installed, because CodeGraph writes its own
-  marker-fenced section for those agents and the rule would otherwise repeat.
+- When CodeGraph writes its own introduction for Claude Code, Codex, Gemini
+  CLI or OpenCode, Agent Ready omits only the `Code graph:` line. The file
+  outline, symbol queries, freshness and delegation guidance still reach
+  these agents.
 - With [Go support](#go-support), one more line is appended:
 
   ```markdown
-  - Go: use gopls where compiler semantics matter: `go_symbol_references` before renames, removals, signature changes, or interface-method changes; `go_diagnostics` after cross-file, type, or import changes; and `go_vulncheck` after dependency changes or for security work. Use `go_workspace` only when the module/workspace layout is unclear; otherwise follow the normal routing and finish with Go tests. These are gopls MCP tools; where they are not available, use `gopls references <file>:<line>:<col>` and `gopls check <file>` instead.
+  - Go: use gopls where compiler semantics matter: `go_symbol_references` before renames, removals, signature changes, or interface-method changes; `go_diagnostics` after cross-file, type, or import changes; and `go_vulncheck` after dependency changes or for security work. Use `go_workspace` only when the module/workspace layout is unclear; otherwise follow the normal routing and finish with Go tests. Without MCP, use `gopls references` (see `gopls references -h` for symbol or position syntax) and `gopls check <file>`.
   ```
 
 - Cursor has no global instruction file, so it gets the same text through a
@@ -269,13 +272,24 @@ cd your-project
 codegraph init
 ```
 
-That creates a local `.codegraph/` index; a running MCP server keeps it current
-as you edit. Without an MCP connection — for example an agent CodeGraph does not
-support — run `codegraph sync` after edits to refresh its symbol list; `explore`
-still reads the source from disk. Add `.codegraph/` to `.gitignore` rather than
-committing it. The routing rule uses the index only when that directory exists.
-Without one, the agent keeps using `rg`, `ast-grep`, and `Read`, and does not
-run `codegraph init` on its own.
+Keep each worktree's `.codegraph/` index local and out of Git. A running MCP
+watcher can sync changes, but a recent edit may reach disk before the graph.
+Check `codegraph status --strict` and run `codegraph sync` if changes are pending
+and cache writes are allowed. Without an index, agents use the source directly
+and leave initialization to you.
+
+For example, the Go fixture in [verify.sh](verify.sh) has several methods
+named `Get`. From the target checkout, use the outline to locate the method,
+then scope the caller query to its defining file.
+
+```bash
+codegraph node --file users/users.go --symbols-only
+codegraph callers Get --file users/users.go
+```
+
+Give a subagent the absolute worktree path, the starting file or symbol and
+the relationship to trace. From another directory, add `--path` with that
+worktree's root. Check the relevant lines for behavior the graph cannot show.
 
 <details>
 <summary>How CodeGraph is installed and wired</summary>
@@ -302,8 +316,7 @@ command is `codegraph install --yes --target=… --location=global
 marker-fenced section to the agent's instruction file, and (for Claude Code)
 adds its prompt hook in `settings.json`. CodeGraph writes that section for
 Claude Code, Codex, Gemini CLI, and OpenCode, so when `codegraph` is installed
-their agent-ready block leaves out its own CodeGraph line rather than repeat the
-same rule in every prompt. Other agents keep the line and get the CLI routing.
+their agent-ready block omits the duplicate introduction. Other agents keep it.
 Google Antigravity shares Gemini CLI's file, so it drops the line only when Gemini
 is configured too or the install is automatic. CodeGraph's Antigravity target
 configures the desktop app; the `agy` CLI uses the CLI routing.

@@ -615,7 +615,7 @@ block_body_hash() {
 }
 
 block_has_header() {
-	printf '%s\n' "$1" | grep -Eq '^<!-- agent-ready v[^ ]+ sha256:[0-9a-f]{64} -->$'
+	grep -Eq '^<!-- agent-ready v[^ ]+ sha256:[0-9a-f]{64} -->$' <<<"$1"
 }
 
 # Whether the block no longer matches the fingerprint in its own header.
@@ -1434,7 +1434,7 @@ uninstall_tools_hint() {
 		fi
 		for formula in rtk ripgrep ast-grep sd uv jq yq mdq gh worktrunk difftastic gitleaks \
 			actionlint shellcheck hyperfine osv-scanner coreutils gopls; do
-			printf '%s\n' "${formulae}" | grep -qFx "${formula}" || continue
+			grep -qFx "${formula}" <<<"${formulae}" || continue
 			names="${names}${names:+ }${formula}"
 		done
 		if [ -n "${names}" ]; then

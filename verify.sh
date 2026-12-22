@@ -630,7 +630,7 @@ check_mdq() {
 check_codegraph() {
 	have codegraph || return 0
 	start codegraph "which callers reach Store.Get, when three other types have a Get too"
-	local repo="${work}/codegraph-repo" plain textual callers explored
+	local repo="${work}/codegraph-repo" plain textual outline get_line callers explored
 	mkdir -p "${repo}/cache" "${repo}/users" "${repo}/orders"
 	git -C "${repo}" init -q
 	printf 'module example.com/svc\n\ngo 1.21\n' >"${repo}/go.mod"
@@ -681,6 +681,8 @@ EOF
 	claim "and creates no index on its own" test ! -e "${repo}/.codegraph"
 
 	codegraph init --yes "${repo}" >/dev/null 2>&1
+	outline=$(codegraph node --file users/users.go --symbols-only --path "${repo}")
+	get_line=$(grep -nF 'func (s *Store) Get(' "${repo}/users/users.go" | cut -d: -f1)
 	textual=$(grep -rh '\.Get(' "${repo}" --include='*.go' | wc -l | tr -d ' ')
 	callers=$(codegraph callers Get --file users/users.go --json --path "${repo}" | jq '[.definitions[].callers[]] | length')
 	explored=$(codegraph explore "how does an order read a user from the cache" --path "${repo}")
@@ -688,6 +690,8 @@ EOF
 	row "with" "codegraph callers Get --file users/users.go → ${callers} real callers"
 	row "explore" "one call returned $(grep -c '^```go$' <<<"${explored}") source blocks and both sides of the call path"
 	claim "grep finds more matches than real callers" test "${textual}" -gt "${callers}"
+	claim "the file outline locates Get" grep -Eq "\`Get\`.*:${get_line}([^0-9]|$)" <<<"${outline}"
+	claim "the file outline omits the body" lacks 'return s\.c\.Get' "${outline}"
 	claim "codegraph names both real callers" test "${callers}" -eq 2
 	claim "explore returned the caller in orders" grep -q 'func (r \*Repo) Owner' <<<"${explored}"
 	claim "explore returned the definition in cache" grep -q 'func (c \*Cache) Get' <<<"${explored}"

@@ -224,6 +224,12 @@ for target in "${block_targets[@]}"; do
 	[ "$(rg -c '^<!-- agent-ready:start -->$' "${target}")" -eq 1 ]
 	[ "$(rg -c '^<!-- agent-ready:end -->$' "${target}")" -eq 1 ]
 	rg -q '^Tool routing \(use instead of defaults\):$' "${target}"
+	# File outlines and worktree handoffs must survive removal of the MCP introduction.
+	[ "$(rg -cF 'codegraph node --file FILE --symbols-only' "${target}")" = 1 ]
+	rg -qF 'codegraph callers NAME' "${target}"
+	rg -qF 'absolute worktree path' "${target}"
+	rg -qF 'reuse current source from the graph' "${target}"
+	rg -qF 'Never share indexes or run `codegraph init` unasked' "${target}"
 	case "${target}" in
 	*/.claude/* | */.codex/* | */.gemini/* | */opencode/*)
 		# `codegraph install` writes its own section into these files.
@@ -231,8 +237,7 @@ for target in "${block_targets[@]}"; do
 		;;
 	*)
 		rg -qF 'Code graph: index of symbols, calls, imports' "${target}"
-		rg -qF 'its source is current, so do not re-read it' "${target}"
-		rg -qF 'never `codegraph init` unasked' "${target}"
+		rg -qF 'codegraph_explore' "${target}"
 		;;
 	esac
 	refute "generic install unexpectedly included Go routing in ${target}" rg -q '^- Go:' "${target}"
@@ -283,8 +288,10 @@ jq -e '
 	([.hooks.sessionStart[] | select(.command == "./hooks/existing.sh")] | length) == 1 and
 	([.hooks.sessionStart[] | select(.command == "cat ./hooks/agent-ready-session-start.json")] | length) == 1
 ' "${fake_home}/.cursor/hooks.json" >/dev/null
-jq -e '.additional_context | contains("Tool routing (use instead of defaults):") and contains("Code graph:")' \
-	"${fake_home}/.cursor/hooks/agent-ready-session-start.json" >/dev/null
+jq -e '.additional_context |
+	contains("Tool routing (use instead of defaults):") and contains("Code graph:") and
+	contains("codegraph node --file FILE --symbols-only") and contains("absolute worktree path")
+' "${fake_home}/.cursor/hooks/agent-ready-session-start.json" >/dev/null
 rg -qF 'install --yes --target=auto --location=global --no-permissions' "${fake_home}/codegraph-calls"
 rg -qx 'telemetry off' "${fake_home}/codegraph-calls"
 # CodeGraph's installer reports its own run, so it must already be off for that run.

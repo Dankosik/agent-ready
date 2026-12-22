@@ -260,7 +260,7 @@ doctor() {
 	command -v mdq >/dev/null 2>&1 ||
 		printf 'warn: mdq is not on PATH (optional; upstream publishes no arm64 Linux build)\n'
 	out=$(dry_run 2>&1) || dry_status=$?
-	if [ "${dry_status}" -eq 0 ] && ! printf '%s\n' "${out}" | grep -qF 'blocked'; then
+	if [ "${dry_status}" -eq 0 ] && ! grep -qF 'blocked' <<<"${out}"; then
 		doctor_ok 'install.sh --dry-run reports nothing blocked'
 	else
 		doctor_problem 'install.sh --dry-run reports a blocked target'
