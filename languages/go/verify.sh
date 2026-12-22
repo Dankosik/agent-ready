@@ -70,9 +70,16 @@ func (r *Repo) Owner(orderID string) string {
 }
 EOF
 textual=$(grep -rho '\.Get(' "${work}" --include='*.go' | wc -l | tr -d ' ')
-line=$(grep -n 'func (s \*Store) Get' "${work}/users/users.go" | cut -d: -f1)
-col=$(awk -v l="${line}" 'NR == l { print index($0, "Get(") }' "${work}/users/users.go")
-references=$(cd "${work}" && gopls references "users/users.go:${line}:${col}" 2>&1 || true)
+# Newer gopls accepts package-qualified symbols. Older releases require a position.
+help=$(gopls references -h 2>&1)
+if grep -q -- '-pkg=' <<<"${help}"; then
+	target=example.com/svc/users.Store.Get
+else
+	line=$(grep -n 'func (s \*Store) Get' "${work}/users/users.go" | cut -d: -f1)
+	col=$(awk -v l="${line}" 'NR == l { print index($0, "Get(") }' "${work}/users/users.go")
+	target="users/users.go:${line}:${col}"
+fi
+references=$(cd "${work}" && gopls references "${target}")
 semantic=$(grep -c '\.go:' <<<"${references}" || true)
 [ "${semantic}" -eq 2 ] || {
 	printf 'gopls found %s references to (*Store).Get, expected 2:\n%s\n' "${semantic}" "${references}" >&2
