@@ -73,7 +73,7 @@ sudo apt-get install -y curl ca-certificates xz-utils unzip
 Then run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash
 ```
 
 That's it. The installer adds the tools and configures every
@@ -82,7 +82,7 @@ session after the command finishes.
 
 What happens during that command:
 
-1. `bootstrap.sh` downloads the `v1.5.4` release archive and checks it against
+1. `bootstrap.sh` downloads the `v1.5.5` release archive and checks it against
    the SHA-256 digest GitHub records before anything inside it runs.
 2. The installer detects which agents are on this machine.
 3. It installs missing tools (with Homebrew on macOS, from verified GitHub
@@ -96,7 +96,7 @@ On macOS it also installs GNU coreutils, because agents call `timeout` by reflex
 and macOS has none. If no `timeout` is on your `PATH`, the installer links
 `~/.local/bin/timeout` to `gtimeout`; it never replaces a file already there.
 
-The command is pinned to the immutable `v1.5.4` release. Upgrade with
+The command is pinned to the immutable `v1.5.5` release. Upgrade with
 [`agent-ready update`](#update), or by choosing a newer release version in both
 places in the command.
 
@@ -122,7 +122,7 @@ the same file.
 
 ```markdown
 <!-- agent-ready:start -->
-<!-- agent-ready v1.5.4 sha256:f43fe9ba25679f64ce4627b4f17d62c93d534842f14af5704060e31716c0505a -->
+<!-- agent-ready v1.5.5 sha256:f43fe9ba25679f64ce4627b4f17d62c93d534842f14af5704060e31716c0505a -->
 Tool routing (use instead of defaults):
 - Navigation: start a caller lookup with `codegraph callers NAME` in the shell, including in new worktrees and delegated audits. For other relationships use `callees`, `implementations` or `impact` before grep or broad reads. Scope ambiguous names with `--file path/to/source.ext`. Map large files with `codegraph node --file FILE --symbols-only`.
 - Index: try the query in the target worktree even if there is no `.codegraph/` yet. If it reports a missing index and local cache writes are allowed, run `codegraph init --yes --local-only` there and retry. Sync stale data with `codegraph sync` under the same condition. Never share indexes. Fall back to source if blocked or still stale.
@@ -178,7 +178,7 @@ Windsurf / Devin Desktop, and Google Antigravity, app bundle) it finds. To
 configure only one, pass its selector:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- codex
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- codex
 ```
 
 | Agent | Selector | Where the routing goes |
@@ -341,7 +341,7 @@ has no such protection.
 Run this after the quick start command if you work with Go:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- language go
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- language go
 ```
 
 It installs `gopls`, connects `gopls mcp` to detected Codex, Claude Code, and
@@ -354,13 +354,13 @@ detecting more.
 
 ```bash
 # Codex
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- language go --agent codex
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- language go --agent codex
 
 # Claude Code
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- language go --agent claude
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- language go --agent claude
 
 # Cursor
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- language go --agent cursor
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- language go --agent cursor
 ```
 
 </details>
@@ -393,13 +393,13 @@ release, and CodeGraph is upgraded only when Agent Ready installed it. Use
 `--configure-only` to skip tool installation entirely:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- codex --configure-only
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- codex --configure-only
 ```
 
 To explicitly upgrade the generic tools:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.4/bootstrap.sh | AGENT_READY_REF=v1.5.4 bash -s -- --upgrade
+curl -fsSL https://raw.githubusercontent.com/Dankosik/agent-ready/v1.5.5/bootstrap.sh | AGENT_READY_REF=v1.5.5 bash -s -- --upgrade
 ```
 
 ## Update
