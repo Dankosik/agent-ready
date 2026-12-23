@@ -680,7 +680,8 @@ EOF
 	claim "codegraph declines an unindexed project" grep -q 'no \.codegraph/ index exists' <<<"${plain}"
 	claim "and creates no index on its own" test ! -e "${repo}/.codegraph"
 
-	codegraph init --yes "${repo}" >/dev/null 2>&1
+	codegraph init --yes --local-only "${repo}" >/dev/null 2>&1
+	claim "the local index stays out of Git" test -z "$(git -C "${repo}" ls-files --others --exclude-standard -- .codegraph .codegraph-wsl)"
 	outline=$(codegraph node --file users/users.go --symbols-only --path "${repo}")
 	get_line=$(grep -nF 'func (s *Store) Get(' "${repo}/users/users.go" | cut -d: -f1)
 	textual=$(grep -rh '\.Get(' "${repo}" --include='*.go' | wc -l | tr -d ' ')

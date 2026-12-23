@@ -122,15 +122,16 @@ the same file.
 
 ```markdown
 <!-- agent-ready:start -->
-<!-- agent-ready v1.5.4 sha256:3a792e9b853a59b4af495170f21d9dc516d265fbbb3174418dc9aed866dbbefe -->
+<!-- agent-ready v1.5.4 sha256:f43fe9ba25679f64ce4627b4f17d62c93d534842f14af5704060e31716c0505a -->
 Tool routing (use instead of defaults):
+- Navigation: start a caller lookup with `codegraph callers NAME` in the shell, including in new worktrees and delegated audits. For other relationships use `callees`, `implementations` or `impact` before grep or broad reads. Scope ambiguous names with `--file path/to/source.ext`. Map large files with `codegraph node --file FILE --symbols-only`.
+- Index: try the query in the target worktree even if there is no `.codegraph/` yet. If it reports a missing index and local cache writes are allowed, run `codegraph init --yes --local-only` there and retry. Sync stale data with `codegraph sync` under the same condition. Never share indexes. Fall back to source if blocked or still stale.
+- Code graph: index of symbols, calls, imports. Trace flows with `codegraph_explore` (MCP) or `codegraph explore SYMBOL` (CLI).
+- Evidence: reuse current source from the graph. Narrow truncated results by symbol. Verify behavior and missing links in source and types with language tools.
+- Search: `rg` for literals, `rg --files` for paths, `ast-grep run -l <lang> -p '<pattern>'` for syntax patterns (`$X` matches any node; add `-r '<new>' -U` to rewrite). Read docs and known lines directly.
 - Shell: prefix commands with `rtk`; `rtk bypass <cmd>` for unfiltered output.
 - Builds/tests: don't pipe them into `tail`/`head`; the pipe exits 0 and cuts the failure. rtk already condenses cargo/go/pytest/vitest/tsc output; if you must trim, `set -o pipefail` first.
 - Literal multi-line edits: use your file-edit tool, which fails when the text is missing; a script's `str.replace` and `sd` silently change nothing, so check the match count.
-- Search: `rg` for literals, `rg --files` for paths, `ast-grep run -l <lang> -p '<pattern>'` for syntax patterns (`$X` matches any node; add `-r '<new>' -U` to rewrite). Read docs and known lines directly.
-- Code graph: index of symbols, calls, imports. For flows in indexed projects, use `codegraph_explore` (MCP) or `codegraph explore "SYMBOL"` (CLI).
-- Navigation: in indexed worktrees, trace unresolved links before broad scans, including during audits. Map large files with `codegraph node --file FILE --symbols-only`. For known symbols use `codegraph callers NAME`, `callees`, `implementations` or `impact`. Disambiguate with `--file path/to/source.ext`. Keep output separate and narrow truncated results by symbol.
-- Evidence: reuse current source from the graph. Verify behavior and missing links in source, types with language tools. If stale, run `codegraph sync` when writes are allowed. If unavailable or still stale, use source directly. Never share indexes or run `codegraph init` unasked.
 - Edit: `sd -F 'old' 'new' <file>` (literal, in place; drop `-F` for regex); temporary Python deps: `uv run --with <pkg>`.
 - Data: `jq` JSON, `yq` YAML/TOML/XML (`yq -i` edits these and JSON in place), `gh api --jq` GitHub.
 - Worktrees: `wt list` first, then Worktrunk (`wt switch -c <branch>`); `wt <cmd> --help` before mutating. Give subagents the absolute worktree path, starting file or symbol and relationships to trace. Run CodeGraph there or pass `--path` to the CLI.
@@ -156,7 +157,7 @@ The block varies slightly by setup:
 
 - When CodeGraph writes its own introduction for Claude Code, Codex, Gemini
   CLI or OpenCode, Agent Ready omits only the `Code graph:` line. The file
-  outline, symbol queries, freshness and delegation guidance still reach
+  outline, symbol queries, new worktree setup and delegation guidance still reach
   these agents.
 - With [Go support](#go-support), one more line is appended:
 
@@ -264,19 +265,23 @@ structural questions from it — the source of the symbols involved, the call
 paths between them, and what a change would touch — instead of making the agent
 grep and read files one at a time.
 
-The graph is per project. Agent Ready installs the CLI; it does not index your
-repositories. Run this once in each project you want covered:
+Agent Ready installs the CLI without indexing repositories during setup.
+Agents start with a structural query in the worktree they are investigating,
+even on a fresh checkout. Some installations build the index on first use.
+If the CLI reports a missing index and local cache writes are allowed,
+run the following commands at that worktree's root.
 
 ```bash
-cd your-project
-codegraph init
+codegraph init --yes --local-only
+codegraph status --strict
 ```
 
-Keep each worktree's `.codegraph/` index local and out of Git. A running MCP
-watcher can sync changes, but a recent edit may reach disk before the graph.
-Check `codegraph status --strict` and run `codegraph sync` if changes are pending
-and cache writes are allowed. Without an index, agents use the source directly
-and leave initialization to you.
+Retry the original query there. `--local-only` keeps the index out of Git.
+Each parallel worktree needs its own index, even when the branches start at
+the same commit. A running MCP watcher can lag behind edits. If changes are
+pending and cache writes are allowed, run `codegraph sync` in that worktree.
+When cache updates are prohibited, use an existing current index only if
+the query respects that restriction. Otherwise read the source directly.
 
 For example, the Go fixture in [verify.sh](verify.sh) has several methods
 named `Get`. From the target checkout, use the outline to locate the method,
@@ -679,10 +684,9 @@ command resolves.
 <details>
 <summary><code>CodeGraph isn't available here</code></summary>
 
-The project has no `.codegraph/` index. Run `codegraph init` in the repository
-root once; a running MCP server picks the new index up without a restart. The
-installer does not index repositories; the routing rule deliberately leaves
-that decision to you.
+Check the working directory. A graph in the main checkout covers only that
+checkout. Follow the [per-worktree setup](#code-intelligence-with-codegraph)
+in the directory you are investigating.
 
 On WSL with the repository on a Windows drive, CodeGraph keeps its index in
 `.codegraph-wsl/` instead; the command still works there.

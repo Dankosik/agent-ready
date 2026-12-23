@@ -1,11 +1,12 @@
 Tool routing (use instead of defaults):
+- Navigation: start a caller lookup with `codegraph callers NAME` in the shell, including in new worktrees and delegated audits. For other relationships use `callees`, `implementations` or `impact` before grep or broad reads. Scope ambiguous names with `--file path/to/source.ext`. Map large files with `codegraph node --file FILE --symbols-only`.
+- Index: try the query in the target worktree even if there is no `.codegraph/` yet. If it reports a missing index and local cache writes are allowed, run `codegraph init --yes --local-only` there and retry. Sync stale data with `codegraph sync` under the same condition. Never share indexes. Fall back to source if blocked or still stale.
+- Code graph: index of symbols, calls, imports. Trace flows with `codegraph_explore` (MCP) or `codegraph explore SYMBOL` (CLI).
+- Evidence: reuse current source from the graph. Narrow truncated results by symbol. Verify behavior and missing links in source and types with language tools.
+- Search: `rg` for literals, `rg --files` for paths, `ast-grep run -l <lang> -p '<pattern>'` for syntax patterns (`$X` matches any node; add `-r '<new>' -U` to rewrite). Read docs and known lines directly.
 - Shell: prefix commands with `rtk`; `rtk bypass <cmd>` for unfiltered output.
 - Builds/tests: don't pipe them into `tail`/`head`; the pipe exits 0 and cuts the failure. rtk already condenses cargo/go/pytest/vitest/tsc output; if you must trim, `set -o pipefail` first.
 - Literal multi-line edits: use your file-edit tool, which fails when the text is missing; a script's `str.replace` and `sd` silently change nothing, so check the match count.
-- Search: `rg` for literals, `rg --files` for paths, `ast-grep run -l <lang> -p '<pattern>'` for syntax patterns (`$X` matches any node; add `-r '<new>' -U` to rewrite). Read docs and known lines directly.
-- Code graph: index of symbols, calls, imports. For flows in indexed projects, use `codegraph_explore` (MCP) or `codegraph explore "SYMBOL"` (CLI).
-- Navigation: in indexed worktrees, trace unresolved links before broad scans, including during audits. Map large files with `codegraph node --file FILE --symbols-only`. For known symbols use `codegraph callers NAME`, `callees`, `implementations` or `impact`. Disambiguate with `--file path/to/source.ext`. Keep output separate and narrow truncated results by symbol.
-- Evidence: reuse current source from the graph. Verify behavior and missing links in source, types with language tools. If stale, run `codegraph sync` when writes are allowed. If unavailable or still stale, use source directly. Never share indexes or run `codegraph init` unasked.
 - Edit: `sd -F 'old' 'new' <file>` (literal, in place; drop `-F` for regex); temporary Python deps: `uv run --with <pkg>`.
 - Data: `jq` JSON, `yq` YAML/TOML/XML (`yq -i` edits these and JSON in place), `gh api --jq` GitHub.
 - Worktrees: `wt list` first, then Worktrunk (`wt switch -c <branch>`); `wt <cmd> --help` before mutating. Give subagents the absolute worktree path, starting file or symbol and relationships to trace. Run CodeGraph there or pass `--path` to the CLI.
