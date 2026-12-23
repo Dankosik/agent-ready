@@ -224,12 +224,16 @@ for target in "${block_targets[@]}"; do
 	[ "$(rg -c '^<!-- agent-ready:start -->$' "${target}")" -eq 1 ]
 	[ "$(rg -c '^<!-- agent-ready:end -->$' "${target}")" -eq 1 ]
 	rg -q '^Tool routing \(use instead of defaults\):$' "${target}"
-	# File outlines and worktree handoffs must survive removal of the MCP introduction.
+	# New checkout guidance must survive removal of the MCP introduction.
+	refute "routing assumes an existing graph in ${target}" rg -qi 'in indexed (projects|worktrees)' "${target}"
+	rg -qF 'including in new worktrees' "${target}"
+	rg -qF 'codegraph init --yes --local-only' "${target}"
+	rg -qF 'cache writes are allowed' "${target}"
 	[ "$(rg -cF 'codegraph node --file FILE --symbols-only' "${target}")" = 1 ]
 	rg -qF 'codegraph callers NAME' "${target}"
 	rg -qF 'absolute worktree path' "${target}"
 	rg -qF 'reuse current source from the graph' "${target}"
-	rg -qF 'Never share indexes or run `codegraph init` unasked' "${target}"
+	rg -qF 'Never share indexes' "${target}"
 	case "${target}" in
 	*/.claude/* | */.codex/* | */.gemini/* | */opencode/*)
 		# `codegraph install` writes its own section into these files.
@@ -290,6 +294,7 @@ jq -e '
 ' "${fake_home}/.cursor/hooks.json" >/dev/null
 jq -e '.additional_context |
 	contains("Tool routing (use instead of defaults):") and contains("Code graph:") and
+	contains("including in new worktrees") and contains("codegraph init --yes --local-only") and
 	contains("codegraph node --file FILE --symbols-only") and contains("absolute worktree path")
 ' "${fake_home}/.cursor/hooks/agent-ready-session-start.json" >/dev/null
 rg -qF 'install --yes --target=auto --location=global --no-permissions' "${fake_home}/codegraph-calls"
